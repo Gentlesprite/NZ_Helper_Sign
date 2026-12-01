@@ -2,12 +2,12 @@ name: Sign
 
 on:
   schedule:
-    - cron: '17 5 * * *'
+    - cron: '17 4 * * *'
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     env:
       COOKIES: ${{ secrets.COOKIES }}
       PUSH_KEY: ${{ secrets.PUSH_KEY }}
@@ -17,10 +17,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Python 3.13.2
+      - name: Set up Python 3.13
         uses: actions/setup-python@v6
         with:
-          python-version: '3.13.2'
+          python-version: '3.13'
 
       - name: Install dependencies
         run: |
