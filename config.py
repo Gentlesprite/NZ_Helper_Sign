@@ -8,11 +8,12 @@ from typing import Optional
 
 YEAR: str = '2026'
 MONTH: str = '12'
+special_day: list = ['04', '11', '18', '25']
 
 activity_id: str = '1083523'  # 签到活动ID。
 flow_id: str = '1278671'  # 签到礼包。
 sd_id: str = ''.join(random.choices('0123456789abcdef', k=32))
-special_date: list = [f'{YEAR}-{MONTH}-06', f'{YEAR}-{MONTH}-13', f'{YEAR}-{MONTH}-20', f'{YEAR}-{MONTH}-27']
+special_date: list = [f'{YEAR}-{MONTH}-{special_day[0]}', f'{YEAR}-{MONTH}-{special_day[1]}', f'{YEAR}-{MONTH}-{special_day[2]}', f'{YEAR}-{MONTH}-{special_day[3]}']  # @formatter:off
 special_date_flow_id: str = str(int(flow_id) + 4)  # 限定日期礼包。
 cumulative_day: list = [3, 5, 9, 15, 20, 25]
 cumulative_day_flow_id: str = str(int(flow_id) - 1)  # 累计签到礼包。
