@@ -1,6 +1,6 @@
-# 使用说明（`Cookie` 抓取 + `GitHub Actions`）
+# 使用说明（`Cookie` 抓取 + [cron-job.org](https://cron-job.org) + `GitHub Actions`）
 
-本文件分为两部分：先手动抓取 `Cookie`，再通过 `GitHub Actions` 自动运行签到任务。
+本文件分为两部分：先手动抓取 `Cookie`，再通过 [cron-job.org](https://cron-job.org) 定时触发 `GitHub Actions` 自动运行签到任务。
 
 ## 一、抓取 `Cookie` 流程
 
@@ -98,18 +98,87 @@ steps:
 
 ### 4. 手动运行一次
 
-进入 `Actions` -> `Sign` -> `Run workflow` -> `Run workflow`，确认日志中签到成功后再交给定时任务。
+进入 `Actions` -> `Sign` -> `Run workflow` -> `Run workflow`，确认日志中签到成功后再交给 [cron-job.org](https://cron-job.org) 定时触发。
 
 ### 5. 自动运行
 
-工作流默认使用 `cron '17 5 * * *'`，即 `UTC` 时间每天 `5:17`、北京时间每天 `13:17` 自动执行一次，同时保留 `workflow_dispatch` 手动触发。
+> [!IMPORTANT]
+> `GitHub Actions` 的 `schedule` 触发器在高负载时会延迟数小时甚至跳过运行，无法保证每天准时签到。   
+> 本项目已移除 `schedule`，改用免费的 [cron-job.org](https://cron-job.org) 通过 `API` 精确触发 `workflow_dispatch`。
+
+#### 5.1 创建 `GitHub` 细粒度 `Token`
+
+1. 打开 [https://github.com/settings/personal-access-tokens](https://github.com/settings/personal-access-tokens)。
+2. 点击 `Generate new token` -> `Fine-grained token`。
+3. 按下面填写：
+
+| 字段 | 值 |
+| :--- | :--- |
+| `Token name` | `cron-sign-dispatch` |
+| `Expiration` | 选 `No expiration` |
+| `Resource owner` | 选你的用户名 |
+| `Repository access` | 选 `Only select repositories`，勾选你 `Fork` 出来的仓库 |
+
+4. 下拉到 `Permissions`，找到 `Actions` 设为 `Read and write`，其他权限全部保持 `No access`。
+5. 点击 `Generate token`，**立刻复制保存**，页面关闭后无法再次查看。
+
+该 `Token` 只能触发你指定仓库的 `Actions`，无法读写代码或其他仓库。
+
+#### 5.2 配置 [cron-job.org](https://cron-job.org)
+
+> [!TIP]
+> 网站右上角可切换为中文，以下按中文界面说明。
+
+1. 打开 [https://cron-job.org](https://cron-job.org)，注册并登录，左侧栏为 `仪表板`、`计划任务`、`状态页面`、`统计`、`设置`。
+2. 进入 `计划任务` 新增任务，在 `常见` 页签按下面填写：
+
+| 字段     | 值                                                                                    |
+|:-------|:-------------------------------------------------------------------------------------|
+| `标题`   | `NZ Helper Sign`                                                                     |
+| `网址*`  | `https://api.github.com/repos/<你的用户名>/<你的仓库名>/actions/workflows/sign.yml/dispatches` |
+| `时区`   | 选 `Asia/Shanghai`                                                                    |
+| `运行计划` | 每天 `23:31`，建议避开 `0` 分                                                                |
+
+3. 点击 `进阶`，按下面填写：
+
+| 字段 | 值 |
+| :--- | :--- |
+| `时区` | `Asia/Shanghai` |
+| `请求方法` | `POST` |
+| `标头` | 见下方表格 |
+| `请求主体` | 见下方代码块 |
+
+`标头`：
+
+| 名称 | 值 |
+| :--- | :--- |
+| `Accept` | `application/vnd.github+json` |
+| `Authorization` | `Bearer 申请的Token` |
+| `X-GitHub-Api-Version` | `2022-11-28` |
+| `Content-Type` | `application/json` |
+
+`请求主体`：
+
+```json
+{"ref":"main"}
+```
+
+4. 点击 `通知`，开启 `由于失败次数太多，计划任务将被停用`。
+5. 点击 `保存`，在任务列表点 `测试运行` 测试，返回 `204 No Content` 代表成功。
+6. 打开你仓库的 `Actions` 页面，若出现一条新的手动运行记录且签到成功，说明配置完成。
 
 ## 四、定时任务注意事项
 
-- `GitHub Actions` 的 `cron` 使用 `UTC` 时间，与北京时间相差 `8` 小时，修改时间时请自行换算。
-- `cron` 是"计划时间"，不是"准时执行"。在整点、整半点这类高峰时段，`GitHub` 通常会延迟几分钟到几十分钟才排队执行，建议避开 `0` 分。
-- 公共仓库若 `60` 天内没有任何提交或工作流运行记录，`GitHub` 会自动停用定时触发器，届时只会看到 `This scheduled workflow is disabled` 的提示。可定期手动运行一次，或自行添加一个上传 `Artifact` 的保活步骤来避免停用。
-- 免费账号的 `Actions` 额度有限，请勿把间隔改得过短，一天一次已完全够用。
+- `Token` 权限：`Actions: Read and write`。
+- `Request body`：
+
+```json
+{"ref":"main"}
+```
+
+- 默认分支不是 `main` 时，把 `main` 改成实际分支名。
+- `Token` 到期后收到 `401`，重新创建 `Token` 并更新 `Authorization` 头。
+- 浏览器直接访问 `API` 提示 `API rate limit exceeded` 属正常，不影响 [cron-job.org](https://cron-job.org) 的 `POST` 请求。
 
 ## 五、同步上游更新
 
@@ -137,8 +206,8 @@ steps:
 **日志提示"没有找到 `COOKIES`，请配置环境变量"。**
 `COOKIES` 未配置或名称拼写错误，请检查 `Secrets` 名称与工作流中的引用是否一致。
 
-**手动运行正常，定时运行不执行。**
-检查 `cron` 的 `UTC` 时差，或确认定时触发器是否被 `GitHub` 自动停用。
+**[cron-job.org](https://cron-job.org) 触发后 `Actions` 没有新运行记录。**
+依次检查：`Token` 是否过期、`Actions` 权限是否为 `Read and write`、`URL` 中的用户名和仓库名是否正确、`Request body` 是否为合法 `JSON`、默认分支名是否为 `main`。
 
 **同步上游后 `Actions` 报错。**
 先确认 `requirements.txt` 依赖是否安装成功，再检查 `config.py` 中的活动配置是否已过期。
